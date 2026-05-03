@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryoHub AI Results Simulator</title>
+  <style>
+    :root { --bg:#0d0d0f; --card:#17171b; --muted:#a7a7b0; --text:#fff; --accent:#f7efe4; --line:#2a2a31; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px; }
+    .hero { padding: 18px 0 10px; }
+    h1 { font-size: clamp(28px, 5vw, 54px); line-height: .95; margin:0 0 12px; letter-spacing:-.04em; }
+    p { color: var(--muted); line-height: 1.45; }
+    .grid { display:grid; grid-template-columns: 360px 1fr; gap:18px; align-items:start; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:18px; box-shadow:0 18px 45px rgba(0,0,0,.22); }
+    label { display:block; font-size:13px; color:#ddd; margin:14px 0 6px; }
+    input, select, button { width:100%; border-radius:14px; border:1px solid var(--line); padding:13px 14px; font-size:15px; }
+    input, select { background:#0f0f13; color:white; }
+    button { background:var(--accent); color:#111; border:none; font-weight:800; cursor:pointer; margin-top:14px; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .sessions { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:8px; }
+    .sessions button { margin:0; background:#24242b; color:white; border:1px solid var(--line); font-weight:700; }
+    .sessions button.active { background:var(--accent); color:#111; }
+    .comparison { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .photoBox { min-height: 420px; background:#101014; border:1px dashed #383842; border-radius:22px; overflow:hidden; display:flex; align-items:center; justify-content:center; position:relative; }
+    .photoBox img { width:100%; height:100%; object-fit:contain; display:block; }
+    .tag { position:absolute; top:12px; left:12px; background:rgba(0,0,0,.7); color:white; border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:7px 10px; font-size:12px; font-weight:800; }
+    .placeholder { color:#73737c; padding:24px; text-align:center; }
+    .note { font-size:12px; color:#aaa; border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+    .status { margin-top:12px; font-size:13px; color:#ddd; min-height: 20px; }
+    .recommend { margin-top:14px; background:#101014; border:1px solid var(--line); border-radius:18px; padding:14px; }
+    .recommend strong { color:#fff; }
+    @media (max-width: 860px) { .grid, .comparison { grid-template-columns: 1fr; } .photoBox { min-height: 330px; } .sessions { grid-template-columns: repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>AI Results Simulator</h1>
+      <p>Upload a client photo, choose a treatment plan, and generate a conservative visual estimate for 6, 12, 18, or 24 sessions.</p>
+    </section>
+
+    <main class="grid">
+      <section class="card">
+        <label>Client photo</label>
+        <input id="photo" type="file" accept="image/*" capture="environment" />
+
+        <label>Treatment</label>
+        <select id="treatment">
+          <option value="combo">Endospheres + Cryoskin/Neveskin Combo</option>
+          <option value="endospheres">Endospheres</option>
+          <option value="cryoskin">Cryoskin / Neveskin</option>
+        </select>
+
+        <label>Area</label>
+        <select id="area">
+          <option value="body">Full body</option>
+          <option value="stomach and waist">Stomach / waist</option>
+          <option value="thighs and cellulite texture">Thighs / cellulite</option>
+          <option value="arms">Arms</option>
+          <option value="face and jawline">Face / jawline</option>
+          <option value="legs">Legs</option>
+        </select>
+
+        <label>Goal</label>
+        <select id="goal">
+          <option value="smoother, firmer, less puffy appearance">Smoothing + firmness</option>
+          <option value="subtle contour refinement and debloating">Contour + debloat</option>
+          <option value="cellulite softening and improved skin texture">Cellulite softening</option>
+          <option value="jawline definition and facial depuffing">Face / jawline definition</option>
+        </select>
+
+        <label>Sessions</label>
+        <div class="sessions">
+          <button type="button" data-sessions="6">6</button>
+          <button type="button" data-sessions="12" class="active">12</button>
+          <button type="button" data-sessions="18">18</button>
+          <button type="button" data-sessions="24">24</button>
+        </div>
+
+        <button id="generate">Generate AI Estimate</button>
+        <button id="download" disabled>Download Estimate Image</button>
+        <div id="status" class="status"></div>
+        <div class="note">Use only with client consent. This is a visual estimate, not a guaranteed outcome.</div>
+      </section>
+
+      <section class="card">
+        <div class="comparison">
+          <div class="photoBox"><span class="tag">Current</span><div id="originalEmpty" class="placeholder">Upload photo</div><img id="original" hidden /></div>
+          <div class="photoBox"><span id="estimateTag" class="tag">12 Session Estimate</span><div id="estimateEmpty" class="placeholder">AI estimate will appear here</div><img id="estimate" hidden /></div>
+        </div>
+        <div class="recommend" id="recommendation"><strong>Recommended close:</strong> “Based on this goal, I’d start with 12 sessions. Six is a nice intro, but 12 is where most clients begin seeing the smoother, more sculpted change.”</div>
+      </section>
+    </main>
+  </div>
+
+<script>
+const API_BASE = ''; // same domain. If hosted elsewhere, set e.g. 'https://your-vercel-app.vercel.app'
+let selectedSessions = 12;
+let lastEstimateUrl = '';
+const photoInput = document.getElementById('photo');
+const original = document.getElementById('original');
+const estimate = document.getElementById('estimate');
+const statusEl = document.getElementById('status');
+const generateBtn = document.getElementById('generate');
+const downloadBtn = document.getElementById('download');
+
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+  original.src = URL.createObjectURL(file);
+  original.hidden = false;
+  document.getElementById('originalEmpty').hidden = true;
+  estimate.hidden = true;
+  document.getElementById('estimateEmpty').hidden = false;
+  lastEstimateUrl = '';
+  downloadBtn.disabled = true;
+});
+
+document.querySelectorAll('[data-sessions]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedSessions = Number(btn.dataset.sessions);
+    document.querySelectorAll('[data-sessions]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('estimateTag').textContent = `${selectedSessions} Session Estimate`;
+  });
+});
+
+generateBtn.addEventListener('click', async () => {
+  const file = photoInput.files[0];
+  if (!file) { statusEl.textContent = 'Upload a client photo first.'; return; }
+
+  const formData = new FormData();
+  formData.append('photo', file);
+  formData.append('sessions', selectedSessions);
+  formData.append('treatment', document.getElementById('treatment').value);
+  formData.append('area', document.getElementById('area').value);
+  formData.append('goal', document.getElementById('goal').value);
+
+  generateBtn.disabled = true;
+  statusEl.textContent = 'Generating realistic AI estimate… this can take 15–60 seconds.';
+  try {
+    const res = await fetch(`${API_BASE}/api/simulate`, { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Simulation failed.');
+    lastEstimateUrl = data.imageUrl;
+    estimate.src = data.imageUrl;
+    estimate.hidden = false;
+    document.getElementById('estimateEmpty').hidden = true;
+    downloadBtn.disabled = false;
+    statusEl.textContent = 'Estimate generated. Review it for realism before showing or saving.';
+  } catch (err) {
+    statusEl.textContent = err.message;
+  } finally {
+    generateBtn.disabled = false;
+  }
+});
+
+downloadBtn.addEventListener('click', () => {
+  if (!lastEstimateUrl) return;
+  const a = document.createElement('a');
+  a.href = lastEstimateUrl;
+  a.download = `cryo-results-${selectedSessions}-sessions.jpg`;
+  a.target = '_blank';
+  a.click();
+});
+</script>
+</body>
+</html>
